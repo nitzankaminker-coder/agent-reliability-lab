@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Agent Reliability Lab</title>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1.26/dist/aiconnect-elements.js"
+        data-site-key="__SITE_KEY__"
+        defer>
+    </script>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            margin: 0;
+            padding: 40px 24px;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        h1 {
+            font-size: 36px;
+            letter-spacing: -1.5px;
+        }
+
+        .subtitle {
+            color: #64748b;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin: 32px 0;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .card h3 { margin-top: 0; }
+
+        aiconnect-chat {
+            display: block;
+            min-height: 420px;
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Agent Reliability Lab</h1>
+
+        <p class="subtitle">
+            Evidence-based evaluation of AI agent execution
+        </p>
+
+        <div class="dashboard">
+            <div class="card">
+                <h3>Execution Coverage</h3>
+                <p>Measure completed required operations.</p>
+            </div>
+
+            <div class="card">
+                <h3>Failure Analysis</h3>
+                <p>Identify failed and missing tool calls.</p>
+            </div>
+
+            <div class="card">
+                <h3>Completion Integrity</h3>
+                <p>Detect unsupported completion claims.</p>
+            </div>
+        </div>
+
+        <section class="card">
+            <h2>AI Evaluation Assistant</h2>
+
+            <aiconnect-chat
+                variant="inline"
+                mcp="/mcp"
+                system="You are an AI agent reliability evaluator.
+                Use get_sample_trace when asked for a demonstration.
+                Always use audit_agent_execution before reporting evaluation results.
+                Explain missing steps, failures, and unsupported completion claims.
+                Never invent execution evidence.">
+            </aiconnect-chat>
+        </section>
+    </main>
+</body>
+</html>
