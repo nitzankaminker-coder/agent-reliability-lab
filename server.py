@@ -1,3 +1,4 @@
+from mcp.server.transport_security import TransportSecuritySettings
 from dataclasses import asdict
 from mcp.server.fastmcp import FastMCP
 from evaluator import ExecutionStep, evaluate_trace
@@ -6,12 +7,34 @@ from pathlib import Path
 from html import escape
 from starlette.responses import HTMLResponse
 
+public_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+
+allowed_hosts = [
+    "localhost:*",
+    "127.0.0.1:*",
+]
+
+allowed_origins = [
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+]
+
+if public_host:
+    allowed_hosts.append(public_host)
+    allowed_origins.append(f"https://{public_host}")
+
+
 mcp = FastMCP(
     "Agent Reliability Lab",
-    host="127.0.0.1",
-    port=8000,
+    host="0.0.0.0" if public_host else "127.0.0.1",
+    port=int(os.getenv("PORT", "8000")),
     stateless_http=True,
     json_response=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+        allowed_origins=allowed_origins,
+    ),
 )
 
 
