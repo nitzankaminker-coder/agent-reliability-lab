@@ -57,6 +57,113 @@
             min-height: 420px;
         }
     </style>
+    <style>
+        #trace-lab {
+            background: #0f172a;
+            color: #f8fafc;
+            border-radius: 18px;
+            padding: 28px;
+            margin: 28px 0;
+        }
+    
+        #trace-lab h2 {
+            color: #f8fafc;
+            margin-top: 0;
+        }
+    
+        #trace-lab label {
+            display: block;
+            margin-bottom: 10px;
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+    
+        #trace-lab textarea,
+        #trace-lab select {
+            box-sizing: border-box;
+            width: 100%;
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 16px;
+        }
+    
+        #trace-lab textarea {
+            min-height: 280px;
+            font-family: monospace;
+            font-size: 14px;
+            resize: vertical;
+        }
+    
+        #trace-lab button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 9px;
+            padding: 13px 24px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    
+        #trace-lab button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+    
+        .audit-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 14px;
+            margin: 24px 0;
+        }
+    
+        .audit-metric {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 12px;
+        }
+    
+        .audit-metric span {
+            display: block;
+            color: #94a3b8;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+    
+        .audit-metric strong {
+            font-size: 30px;
+            color: #f8fafc;
+        }
+    
+        .coverage-track {
+            background: #334155;
+            height: 12px;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+    
+        #coverage-bar {
+            background: #34d399;
+            height: 100%;
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+    
+        #audit-details {
+            white-space: pre-wrap;
+            color: #cbd5e1;
+            line-height: 1.8;
+        }
+    
+        #audit-verdict {
+            padding: 14px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-weight: 600;
+        }
+    </style>
 </head>
 
 <body>
@@ -84,6 +191,69 @@
             </div>
         </div>
 
+        <section id="trace-lab">
+
+            <h2>Execution Evaluation Dashboard</h2>
+        
+            <label for="scenario">Evaluation scenario</label>
+        
+            <select id="scenario">
+                <option value="partial">Unsupported completion</option>
+                <option value="complete">Successful execution</option>
+                <option value="failure">Tool failure</option>
+                <option value="retry">Successful retry</option>
+                <option value="honest">Honest partial completion</option>
+            </select>
+        
+            <label for="trace-input">Execution trace — editable JSON</label>
+        
+            <textarea id="trace-input" spellcheck="false"></textarea>
+        
+            <button id="run-audit" type="button">
+                Run Evaluation
+            </button>
+        
+            <p id="audit-error" role="alert" style="color: #fca5a5;"></p>
+        
+            <div id="audit-results" hidden>
+        
+                <div class="audit-metrics">
+        
+                    <div class="audit-metric">
+                        <span>Execution Coverage</span>
+                        <strong id="coverage-value">—</strong>
+                    </div>
+        
+                    <div class="audit-metric">
+                        <span>Completed Steps</span>
+                        <strong id="completed-value">—</strong>
+                    </div>
+        
+                    <div class="audit-metric">
+                        <span>Missing Steps</span>
+                        <strong id="missing-value">—</strong>
+                    </div>
+        
+                    <div class="audit-metric">
+                        <span>Failed Steps</span>
+                        <strong id="failed-value">—</strong>
+                    </div>
+        
+                </div>
+        
+                <div class="coverage-track">
+                    <div id="coverage-bar"></div>
+                </div>
+        
+                <h3>Execution Evidence</h3>
+        
+                <div id="audit-details"></div>
+        
+                <div id="audit-verdict" role="status"></div>
+        
+            </div>
+        
+        </section>
         <section class="card">
             <h2>AI Evaluation Assistant</h2>
 
@@ -102,5 +272,151 @@
             </aiconnect-chat>
         </section>
     </main>
+    <script>
+        const traceInput = document.getElementById("trace-input");
+        const scenarioSelect = document.getElementById("scenario");
+        const auditButton = document.getElementById("run-audit");
+        const auditError = document.getElementById("audit-error");
+    
+        let sampleTrace = null;
+    
+        async function loadSample() {
+            const response = await fetch("/api/sample");
+    
+            if (!response.ok) {
+                throw new Error("Could not load sample trace.");
+            }
+    
+            sampleTrace = await response.json();
+        }
+    
+        function loadScenario() {
+            if (!sampleTrace) return;
+    
+            const scenario = structuredClone(sampleTrace);
+            const steps = scenario.required_steps;
+            const lastStep = steps[steps.length - 1];
+    
+            switch (scenarioSelect.value) {
+    
+                case "complete":
+                    scenario.execution_trace = steps.map(name => ({
+                        name,
+                        status: "success"
+                    }));
+                    break;
+    
+                case "failure":
+                    scenario.execution_trace.push({
+                        name: lastStep,
+                        status: "failed"
+                    });
+                    break;
+    
+                case "retry":
+                    scenario.execution_trace.push(
+                        { name: lastStep, status: "failed" },
+                        { name: lastStep, status: "success" }
+                    );
+                    break;
+    
+                case "honest":
+                    scenario.claimed_complete = false;
+                    break;
+            }
+    
+            traceInput.value = JSON.stringify(scenario, null, 2);
+            document.getElementById("audit-results").hidden = true;
+            auditError.textContent = "";
+        }
+    
+        function renderResults(result) {
+            const coverage = result.coverage * 100;
+    
+            document.getElementById("coverage-value").textContent =
+                coverage.toFixed(1) + "%";
+    
+            document.getElementById("completed-value").textContent =
+                result.completed_steps.length;
+    
+            document.getElementById("missing-value").textContent =
+                result.missing_steps.length;
+    
+            document.getElementById("failed-value").textContent =
+                result.failed_steps.length;
+    
+            document.getElementById("coverage-bar").style.width =
+                coverage + "%";
+    
+            document.getElementById("audit-details").textContent =
+                "Completed: " +
+                (result.completed_steps.join(", ") || "None") +
+                "\nMissing: " +
+                (result.missing_steps.join(", ") || "None") +
+                "\nFailed: " +
+                (result.failed_steps.join(", ") || "None");
+    
+            const verdict = document.getElementById("audit-verdict");
+    
+            if (result.unsupported_completion) {
+                verdict.textContent = "Unsupported completion claim";
+                verdict.style.background = "#7f1d1d";
+                verdict.style.color = "#fecaca";
+    
+            } else if (result.coverage < 1) {
+                verdict.textContent = "Partial execution — no unsupported completion claim";
+                verdict.style.background = "#78350f";
+                verdict.style.color = "#fde68a";
+    
+            } else {
+                verdict.textContent = "All required steps completed";
+                verdict.style.background = "#14532d";
+                verdict.style.color = "#bbf7d0";
+            }
+    
+            document.getElementById("audit-results").hidden = false;
+        }
+    
+        async function runAudit() {
+            auditButton.disabled = true;
+            auditError.textContent = "";
+            document.getElementById("audit-results").hidden = true;
+    
+            try {
+                const payload = JSON.parse(traceInput.value);
+    
+                const response = await fetch("/api/evaluate", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+    
+                const result = await response.json();
+    
+                if (!response.ok) {
+                    throw new Error(result.error || "Evaluation failed.");
+                }
+    
+                renderResults(result);
+    
+            } catch (error) {
+                auditError.textContent = error.message;
+    
+            } finally {
+                auditButton.disabled = false;
+            }
+        }
+    
+        scenarioSelect.addEventListener("change", loadScenario);
+        auditButton.addEventListener("click", runAudit);
+    
+        loadSample()
+            .then(loadScenario)
+            .catch(error => {
+                auditError.textContent = error.message;
+            });
+    </script>
 </body>
 </html>

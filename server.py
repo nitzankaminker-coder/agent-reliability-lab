@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 from html import escape
 from starlette.responses import HTMLResponse
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 public_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
 
@@ -118,6 +122,71 @@ def audit_sample_execution() -> dict:
     )
 
     return asdict(result)
+
+class TraceStepPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    name: str = Field(min_length=1, max_length=200)
+    status: Literal["success", "failed", "skipped"]
+
+
+class AuditPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    required_steps: list[str] = Field(
+        min_length=1, max_length=100
+    )
+    execution_trace: list[TraceStepPayload] = Field(
+        max_length=500
+    )
+    claimed_complete: bool
+
+
+@mcp.custom_route("/api/sample", methods=["GET"])
+async def sample_api(request: Request):
+    return JSONResponse(get_sample_trace())
+
+
+@mcp.custom_route("/api/evaluate", methods=["POST"])
+async def evaluate_api(request: Request):
+    body = bytearray()
+
+    async for chunk in request.stream():
+        body.extend(chunk)
+
+        if len(body) > 65536:
+            return JSONResponse(
+                {"error": "Request payload too large"},
+                status_code=413,
+            )
+
+    try:
+        payload = AuditPayload.model_validate_json(bytes(body))
+
+        trace = [
+            ExecutionStep(**step.model_dump())
+            for step in payload.execution_trace
+        ]
+
+        result = evaluate_trace(
+            required_steps=payload.required_steps,
+            execution_trace=trace,
+            claimed_complete=payload.claimed_complete,
+        )
+
+        return JSONResponse(asdict(result))
+
+    except ValidationError:
+        return JSONResponse(
+            {"error": "Invalid execution trace"},
+            status_code=422,
+        )
+
+    except ValueError:
+        return JSONResponse(
+            {"error": "Invalid evaluation input"},
+            status_code=400,
+        )
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
