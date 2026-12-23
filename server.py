@@ -100,5 +100,24 @@ async def homepage(request):
         html.replace("__SITE_KEY__", site_key)
     )
 
+@mcp.tool()
+def audit_sample_execution() -> dict:
+    """Audit the predefined sample trace directly on the server."""
+
+    sample = get_sample_trace()
+
+    execution_trace = [
+        ExecutionStep(**step)
+        for step in sample["execution_trace"]
+    ]
+
+    result = evaluate_trace(
+        required_steps=sample["required_steps"],
+        execution_trace=execution_trace,
+        claimed_complete=sample["claimed_complete"],
+    )
+
+    return asdict(result)
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")

@@ -90,11 +90,15 @@
             <aiconnect-chat
                 variant="inline"
                 mcp="/mcp"
-                system="You are an AI agent reliability evaluator.
-                Use get_sample_trace when asked for a demonstration.
-                Always use audit_agent_execution before reporting evaluation results.
-                Explain missing steps, failures, and unsupported completion claims.
-                Never invent execution evidence.">
+                system="You are an AI agent reliability analyst.
+                For sample or demonstration audits, always call
+                audit_sample_execution directly.
+                For user-provided execution traces, use audit_agent_execution.
+                Never invent, modify, or substitute execution evidence.
+                Report the returned coverage as a percentage,
+                completed steps, missing steps, failed steps,
+                and whether the completion claim is supported.
+                Base your conclusions strictly on tool results.">
             </aiconnect-chat>
         </section>
     </main>
